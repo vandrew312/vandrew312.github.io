@@ -6,3 +6,8 @@ User-agent: *
 Disallow: /js/
 Host: https://ssb-nsk.ru
 Sitemap: https://ssb-nsk.ru/sitemap.xml
+
+User-agent: *
+Disallow: /calc/
+Host: https://ssb-nsk.ru
+Sitemap: https://ssb-nsk.ru/sitemap.xml
