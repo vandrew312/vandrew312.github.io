@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Калькулятор</title>
+<style>
+*{box-sizing:border-box;font-family:Calibri,Arial,sans-serif;font-size:15px}
+body{margin:8px;background:#fff;color:#000}
+.sheet{max-width:800px;padding:10px;border:1px solid #d9d9d9;background-image:linear-gradient(to right,#e6e6e6 1px,transparent 1px),linear-gradient(to bottom,#e6e6e6 1px,transparent 1px);background-size:90px 28px}
+.t{margin:6px 0;background:#fff;display:inline-block;padding:0 4px;font-weight:bold}
+.r{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}
+.g{display:flex;align-items:center;gap:4px}
+label{background:#fff;padding:0 2px;white-space:nowrap}
+input{width:64px;height:28px;border:1px solid #000;background:#fff;text-align:right;padding:2px 4px}
+.w{width:105px}
+.bg{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.br{display:flex;gap:8px}
+button{height:34px;border:2px solid #000;color:#000;font-weight:bold;padding:4px 8px;border-radius:3px;white-space:nowrap;cursor:pointer}
+.b1{background:#d9eaf7;flex:1;max-width:205px}
+.b2{background:#fce4d6;min-width:90px}
+.b3{background:#fff2cc;flex:1;max-width:150px}
+.b4{background:#eae4f5;flex:1;max-width:150px}
+.b5{background:#f2f2f2;height:26px;font-size:13px;border-width:1px;padding:2px 8px}
+.res{min-width:130px;height:30px;border:1px solid #000;background:#92d050;display:flex;align-items:center;justify-content:center;font-weight:bold;padding:2px 8px}
+.chk{margin-top:12px;padding:8px;border:1px solid #000;background:#fff;line-height:1.4;display:none}
+.hist-wrap{margin-top:16px;background:#fff;border:1px solid #000;padding:8px;overflow-x:auto}
+.hist-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border:1px solid #999;padding:4px 6px;text-align:center;white-space:nowrap}
+th{background:#f0f0f0}
+.del{color:#c00;font-weight:bold;cursor:pointer;border:none;background:none;height:auto;padding:0 4px}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="t">Базовые ставки:</div>
+  <div class="r">
+    <div class="g"><label>Забор=</label><input id="p" value="67"></div>
+    <div class="g"><label>Выдача=</label><input id="d" value="90"></div>
+    <div class="g"><label>км=</label><input id="rk" value="21"></div>
+    <div class="g"><label>кг=</label><input id="rg" value="2"></div>
+    <div class="g"><label>Рейтинг=</label><input id="rt" value="25"></div>
+  </div>
+  <div class="t">Заказ (можно через +):</div>
+  <div class="r">
+    <div class="g"><label>Стоимость=</label><input id="pr" value=""></div>
+    <div class="g"><label>Выдач=</label><input id="dc" value="1"></div>
+    <div class="g"><label>Км=</label><input id="ds" class="w" value=""></div>
+    <div class="g"><label>Вес,кг=</label><input id="wt" class="w" value=""></div>
+    <div class="g"><label>КЭФ=</label><input id="kc" value="1.3"></div>
+  </div>
+  <div class="bg">
+    <div class="br">
+      <button type="button" class="b1" onclick="calcK()">Какой КЭФ рассчитать</button>
+      <button type="button" class="b2" onclick="clr()">Очистить</button>
+    </div>
+    <div class="br">
+      <button type="button" class="b3" onclick="calcW()">Вес (по КЭФ)</button>
+      <button type="button" class="b4" onclick="calcD()">Км (по КЭФ)</button>
+    </div>
+  </div>
+  <div class="g"><label>Результат:</label><div class="res" id="res"></div></div>
+  <div class="chk" id="chk"></div>
+
+  <div class="hist-wrap" id="histWrap" style="display:none">
+    <div class="hist-head">
+      <b id="histStat">История (0): 0 р.</b>
+      <button type="button" class="b5" onclick="clrHist()">Очистить всё</button>
+    </div>
+    <table>
+      <thead><tr><th>Время</th><th>Сумма</th><th>Выд</th><th>Км</th><th>Вес</th><th>КЭФ</th><th>×</th></tr></thead>
+      <tbody id="histBody"></tbody>
+    </table>
+  </div>
+</div>
+<script>
+var KEY='courier_routes_v1';
+function g(id){
+  var s=document.getElementById(id).value.trim().replace(/,/g,'.');
+  if(!s)return 0;
+  return s.split('+').reduce(function(a,b){var n=parseFloat(b);return a+(isNaN(n)?0:n)},0);
+}
+function clr(){
+  ['pr','ds','wt'].forEach(function(i){document.getElementById(i).value=''});
+  document.getElementById('dc').value='1';
+  document.getElementById('res').textContent='';
+  document.getElementById('chk').style.display='none';
+}
+function saveRow(pr,dc,km,wt,kf){
+  var list=[];
+  try{list=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+  var now=new Date();
+  var tm=('0'+now.getDate()).slice(-2)+'.'+('0'+(now.getMonth()+1)).slice(-2)+' '+('0'+now.getHours()).slice(-2)+':'+('0'+now.getMinutes()).slice(-2);
+  list.unshift({tm:tm,pr:pr,dc:dc,km:km,wt:wt,kf:kf});
+  try{localStorage.setItem(KEY,JSON.stringify(list))}catch(e){}
+  renderHist();
+}
+function delRow(idx){
+  var list=[];
+  try{list=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+  list.splice(idx,1);
+  try{localStorage.setItem(KEY,JSON.stringify(list))}catch(e){}
+  renderHist();
+}
+function clrHist(){
+  try{localStorage.removeItem(KEY)}catch(e){}
+  renderHist();
+}
+function renderHist(){
+  var list=[];
+  try{list=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+  var wrap=document.getElementById('histWrap'),body=document.getElementById('histBody'),stat=document.getElementById('histStat');
+  if(!list.length){wrap.style.display='none';return}
+  var tot=0,html='';
+  list.forEach(function(x,i){
+    tot+=Number(x.pr)||0;
+    html+='<tr><td>'+x.tm+'</td><td><b>'+x.pr+'</b></td><td>'+x.dc+'</td><td>'+x.km+'</td><td>'+x.wt+'</td><td>'+x.kf+'</td><td><button class="del" onclick="delRow('+i+')">×</button></td></tr>';
+  });
+  stat.textContent='Маршрутов: '+list.length+' | Итого: '+tot.toFixed(0)+' р.';
+  body.innerHTML=html;
+  wrap.style.display='block';
+}
+function calcK(){
+  var p=g('p'),d=g('d'),rk=g('rk'),rg=g('rg'),rt=g('rt'),pr=g('pr'),dc=Math.max(1,g('dc')),ds=g('ds'),wt=g('wt');
+  var td=d*dc,ck=ds*rk,cg=wt*rg,base=p+td+ck+cg,r=document.getElementById('res'),c=document.getElementById('chk');
+  if(base<=0||pr<=0){r.textContent='Введите сумму';c.style.display='none';return}
+  var sw=pr-rt,ek=sw/base,rkf=(Math.round(ek*10)/10).toFixed(1),ikm=((sw/(Math.round(ek*10)/10))-p-td-cg)/rk;
+  r.textContent='КЭФ: '+rkf+' ('+ek.toFixed(2)+')';
+  c.innerHTML='<b>Проверка КЭФ (выдач: '+dc+'):</b><br>1. Без рейтинга: '+pr+' − '+rt+' = <b>'+sw.toFixed(2)+' р.</b><br>2. База: '+p+' + '+td+' + '+ck.toFixed(2)+' + '+cg.toFixed(2)+' = <b>'+base.toFixed(2)+' р.</b><br>3. Кэф: '+sw.toFixed(2)+' / '+base.toFixed(2)+' = <b>'+ek.toFixed(2)+'</b> (округл. <b>'+rkf+'</b>)<br>4. Итог по кэфу '+rkf+': <b>'+((base*parseFloat(rkf))+rt).toFixed(2)+' р.</b><br>5. Км в навигаторе: <b>'+ikm.toFixed(2)+' км</b>';
+  c.style.display='block';
+  saveRow(pr,dc,ds.toFixed(2),wt.toFixed(1),rkf);
+}
+function calcW(){
+  var p=g('p'),d=g('d'),rk=g('rk'),rg=g('rg'),rt=g('rt'),pr=g('pr'),dc=Math.max(1,g('dc')),ds=g('ds'),kc=g('kc');
+  var r=document.getElementById('res'),c=document.getElementById('chk');
+  if(kc<=0||rg<=0||pr<=0){r.textContent='Введите данные';c.style.display='none';return}
+  var sw=pr-rt,ib=sw/kc,td=d*dc,ck=ds*rk,rem=ib-p-td-ck,w=rem/rg;
+  r.textContent=w.toFixed(1)+' кг';
+  c.innerHTML='<b>Проверка веса (КЭФ '+kc+', выдач: '+dc+'):</b><br>1. Без рейтинга: '+pr+' − '+rt+' = <b>'+sw.toFixed(2)+' р.</b><br>2. База: '+sw.toFixed(2)+' / '+kc+' = <b>'+ib.toFixed(2)+' р.</b><br>3. Остаток на вес: <b>'+rem.toFixed(2)+' р.</b><br>4. Вес: '+rem.toFixed(2)+' / '+rg+' = <b>'+w.toFixed(2)+' кг</b> (округл. <b>'+w.toFixed(1)+' кг</b>)';
+  c.style.display='block';
+  saveRow(pr,dc,ds.toFixed(2),w.toFixed(1),kc);
+}
+function calcD(){
+  var p=g('p'),d=g('d'),rk=g('rk'),rg=g('rg'),rt=g('rt'),pr=g('pr'),dc=Math.max(1,g('dc')),wt=g('wt'),kc=g('kc');
+  var r=document.getElementById('res'),c=document.getElementById('chk');
+  if(kc<=0||rk<=0||pr<=0){r.textContent='Введите данные';c.style.display='none';return}
+  var sw=pr-rt,ib=sw/kc,td=d*dc,cg=wt*rg,rem=ib-p-td-cg,km=rem/rk;
+  r.textContent=km.toFixed(2)+' км';
+  c.innerHTML='<b>Проверка км (КЭФ '+kc+', выдач: '+dc+'):</b><br>1. Без рейтинга: '+pr+' − '+rt+' = <b>'+sw.toFixed(2)+' р.</b><br>2. База: '+sw.toFixed(2)+' / '+kc+' = <b>'+ib.toFixed(2)+' р.</b><br>3. Остаток на км: <b>'+rem.toFixed(2)+' р.</b><br>4. Путь: '+rem.toFixed(2)+' / '+rk+' = <b>'+km.toFixed(2)+' км</b> ('+Math.round(km*1000)+' м)';
+  c.style.display='block';
+  saveRow(pr,dc,km.toFixed(2),wt.toFixed(1),kc);
+}
+renderHist();
+</script>
+</body>
+</html>
