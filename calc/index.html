@@ -21,15 +21,17 @@ button{height:34px;border:2px solid #000;color:#000;font-weight:bold;padding:4px
 .b2{background:#fce4d6;min-width:90px}
 .b3{background:#fff2cc;flex:1;max-width:150px}
 .b4{background:#eae4f5;flex:1;max-width:150px}
-.b5{background:#f2f2f2;height:26px;font-size:13px;border-width:1px;padding:2px 8px}
+.b5{background:#f2f2f2;height:26px;font-size:12px;border-width:1px;padding:2px 6px}
 .res{min-width:130px;height:30px;border:1px solid #000;background:#92d050;display:flex;align-items:center;justify-content:center;font-weight:bold;padding:2px 8px}
 .chk{margin-top:12px;padding:8px;border:1px solid #000;background:#fff;line-height:1.4;display:none}
-.hist-wrap{margin-top:16px;background:#fff;border:1px solid #000;padding:8px;overflow-x:auto}
-.hist-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{border:1px solid #999;padding:4px 6px;text-align:center;white-space:nowrap}
+.hist-wrap{margin-top:16px;background:#fff;border:1px solid #000;padding:6px;overflow-x:auto}
+.hist-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px}
+.hist-head b{font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{border:1px solid #999;padding:3px 3px;text-align:center;white-space:nowrap}
 th{background:#f0f0f0}
-.del{color:#c00;font-weight:bold;cursor:pointer;border:none;background:none;height:auto;padding:0 4px}
+.day-sep td{background:#e8f4ea;font-weight:bold;text-align:left;padding:4px 6px;border-top:2px solid #333;border-bottom:1px solid #666;color:#1b4d24}
+.del{color:#c00;font-weight:bold;cursor:pointer;border:none;background:none;height:auto;padding:0 4px;font-size:15px}
 </style>
 </head>
 <body>
@@ -65,7 +67,7 @@ th{background:#f0f0f0}
 
   <div class="hist-wrap" id="histWrap" style="display:none">
     <div class="hist-head">
-      <b id="histStat">История (0): 0 р.</b>
+      <b id="histStat">Сегодня: 0 | 0 р.</b>
       <button type="button" class="b5" onclick="clrHist()">Очистить всё</button>
     </div>
     <table>
@@ -76,6 +78,10 @@ th{background:#f0f0f0}
 </div>
 <script>
 var KEY='courier_routes_v1';
+function getTodayStr(){
+  var now=new Date();
+  return ('0'+now.getDate()).slice(-2)+'.'+('0'+(now.getMonth()+1)).slice(-2);
+}
 function g(id){
   var s=document.getElementById(id).value.trim().replace(/,/g,'.');
   if(!s)return 0;
@@ -91,7 +97,7 @@ function saveRow(pr,dc,km,wt,kf){
   var list=[];
   try{list=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
   var now=new Date();
-  var tm=('0'+now.getDate()).slice(-2)+'.'+('0'+(now.getMonth()+1)).slice(-2)+' '+('0'+now.getHours()).slice(-2)+':'+('0'+now.getMinutes()).slice(-2);
+  var tm=getTodayStr()+' '+('0'+now.getHours()).slice(-2)+':'+('0'+now.getMinutes()).slice(-2);
   list.unshift({tm:tm,pr:pr,dc:dc,km:km,wt:wt,kf:kf});
   try{localStorage.setItem(KEY,JSON.stringify(list))}catch(e){}
   renderHist();
@@ -104,6 +110,7 @@ function delRow(idx){
   renderHist();
 }
 function clrHist(){
+  if(!confirm('Удалить всю историю маршрутов?'))return;
   try{localStorage.removeItem(KEY)}catch(e){}
   renderHist();
 }
@@ -112,12 +119,25 @@ function renderHist(){
   try{list=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
   var wrap=document.getElementById('histWrap'),body=document.getElementById('histBody'),stat=document.getElementById('histStat');
   if(!list.length){wrap.style.display='none';return}
-  var tot=0,html='';
-  list.forEach(function(x,i){
-    tot+=Number(x.pr)||0;
-    html+='<tr><td>'+x.tm+'</td><td><b>'+x.pr+'</b></td><td>'+x.dc+'</td><td>'+x.km+'</td><td>'+x.wt+'</td><td>'+x.kf+'</td><td><button class="del" onclick="delRow('+i+')">×</button></td></tr>';
+  var today=getTodayStr(),todayTot=0,todayCnt=0,dayTotals={};
+  list.forEach(function(x){
+    var d=(x.tm||'').split(' ')[0]||'—';
+    var val=Number(x.pr)||0;
+    dayTotals[d]=(dayTotals[d]||0)+val;
+    if(d===today){todayTot+=val;todayCnt++;}
   });
-  stat.textContent='Маршрутов: '+list.length+' | Итого: '+tot.toFixed(0)+' р.';
+  var html='',lastDay='';
+  list.forEach(function(x,i){
+    var parts=(x.tm||'').split(' ');
+    var d=parts[0]||'—',t=parts[1]||x.tm;
+    if(d!==lastDay){
+      var label=(d===today)?('Сегодня ('+d+')'):d;
+      html+='<tr class="day-sep"><td colspan="7">'+label+' — Итого за день: '+dayTotals[d].toFixed(0)+' р.</td></tr>';
+      lastDay=d;
+    }
+    html+='<tr><td>'+t+'</td><td><b>'+x.pr+'</b></td><td>'+x.dc+'</td><td>'+x.km+'</td><td>'+x.wt+'</td><td>'+x.kf+'</td><td><button class="del" onclick="delRow('+i+')">×</button></td></tr>';
+  });
+  stat.textContent='Сегодня ('+today+'): '+todayCnt+' шт. | '+todayTot.toFixed(0)+' р.';
   body.innerHTML=html;
   wrap.style.display='block';
 }
