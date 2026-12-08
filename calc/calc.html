@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Калькулятор и учёт ELM327</title>
+<style>
+*{box-sizing:border-box;font-family:Calibri,Arial,sans-serif;font-size:15px}
+body{margin:8px;background:#fff;color:#000}
+.sheet{max-width:800px;padding:10px;border:1px solid #d9d9d9;background-image:linear-gradient(to right,#e6e6e6 1px,transparent 1px),linear-gradient(to bottom,#e6e6e6 1px,transparent 1px);background-size:90px 28px}
+.t{margin:6px 0 4px 0;background:#fff;display:inline-block;padding:0 4px;font-weight:bold}
+.r{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:10px}
+.g{display:flex;align-items:center;gap:4px}
+label{background:#fff;padding:0 2px;white-space:nowrap;font-size:14px}
+input{width:62px;height:28px;border:1px solid #000;background:#fff;text-align:right;padding:2px 4px}
+.w{width:95px}
+.tm-in{width:68px;text-align:center}
+.elm-box{background:#f7fbff;border:1px dashed #6699cc;padding:6px;margin-bottom:10px;border-radius:3px}
+.start-box{background:#f9fff7;border:1px dashed #5a9e5a;padding:6px;margin-bottom:10px;border-radius:3px}
+.bg{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.br{display:flex;gap:8px}
+button{height:34px;border:2px solid #000;color:#000;font-weight:bold;padding:4px 8px;border-radius:3px;white-space:nowrap;cursor:pointer}
+.b1{background:#d9eaf7;flex:1;max-width:205px}
+.b2{background:#fce4d6;min-width:90px}
+.b3{background:#fff2cc;flex:1;max-width:150px}
+.b4{background:#eae4f5;flex:1;max-width:150px}
+.b5{background:#f2f2f2;height:26px;font-size:12px;border-width:1px;padding:2px 6px}
+.b-start{background:#e2efda;height:28px;font-size:13px;border-width:1.5px;padding:2px 8px}
+.b-add{background:#d9e1f2;height:28px;font-size:13px;border-width:1.5px;padding:2px 10px}
+.res{min-width:130px;height:30px;border:1px solid #000;background:#92d050;display:flex;align-items:center;justify-content:center;font-weight:bold;padding:2px 8px}
+.chk{margin-top:10px;padding:8px;border:1px solid #000;background:#fff;line-height:1.4;display:none}
+.hist-wrap{margin-top:14px;background:#fff;border:1px solid #000;padding:6px;overflow-x:auto}
+.hist-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px}
+.hist-head b{font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{border:1px solid #999;padding:3px 3px;text-align:center;white-space:nowrap}
+th{background:#f0f0f0}
+.day-sep td{background:#e8f4ea;font-weight:bold;text-align:left;padding:5px 6px;border-top:2px solid #333;border-bottom:1px solid #666;color:#1b4d24;font-size:12px}
+.start-row td{background:#f2f9f1;color:#2c5e2e;font-weight:bold;font-size:11px;text-align:left;padding:4px 6px}
+.sub-row td{background:#fafafa;color:#222;font-size:11px;text-align:left;padding:3px 6px;border-bottom:2px solid #777}
+.sub-grid{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px}
+.del{color:#c00;font-weight:bold;cursor:pointer;border:none;background:none;height:auto;padding:0 4px;font-size:15px}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="t">Базовые ставки:</div>
+  <div class="r">
+    <div class="g"><label>Забор=</label><input id="p" value="67"></div>
+    <div class="g"><label>Выдача=</label><input id="d" value="90"></div>
+    <div class="g"><label>км=</label><input id="rk" value="21"></div>
+    <div class="g"><label>кг=</label><input id="rg" value="2"></div>
+    <div class="g"><label>Рейтинг=</label><input id="rt" value="25"></div>
+  </div>
+
+  <div class="start-box">
+    <div class="t" style="margin-top:0;background:transparent">Старт дня (ELM327 / Одометр):</div>
+    <div class="r" style="margin-bottom:0">
+      <div class="g"><label>Дистанция начал, км=</label><input id="stKm" value=""></div>
+      <div class="g"><label>Расход начал, л=</label><input id="stFuel" value=""></div>
+      <button type="button" class="b-start" onclick="saveDayStart()">Записать старт дня</button>
+    </div>
+  </div>
+
+  <div class="t">Заказ (можно через +):</div>
+  <div class="r">
+    <div class="g"><label>Стоимость=</label><input id="pr" value=""></div>
+    <div class="g"><label>Выдач=</label><input id="dc" value="1"></div>
+    <div class="g"><label>Км=</label><input id="ds" class="w" value=""></div>
+    <div class="g"><label>Вес,кг=</label><input id="wt" class="w" value=""></div>
+    <div class="g"><label>КЭФ=</label><input id="kc" value="1.3"></div>
+  </div>
+
+  <div class="elm-box">
+    <div class="t" style="margin-top:0;background:transparent">Телеметрия заказа (необязательно):</div>
+    <div class="r" style="margin-bottom:6px">
+      <div class="g"><label>Начал:</label><input id="tStart" class="tm-in" placeholder="17:00"></div>
+      <div class="g"><label>Км начал:</label><input id="startKm" value=""></div>
+      <div class="g"><label>Расход начал, л:</label><input id="startFuel" value=""></div>
+    </div>
+    <div class="r" style="margin-bottom:0">
+      <div class="g"><label>Закончил:</label><input id="tEnd" class="tm-in" placeholder="17:30"></div>
+      <div class="g"><label>Км закончил:</label><input id="endKm" value=""></div>
+      <div class="g"><label>Расход закончил, л:</label><input id="endFuel" value=""></div>
+      <button type="button" class="b-add" onclick="updateTelemetry()">Добавить</button>
+    </div>
+  </div>
+
+  <div class="bg">
+    <div class="br">
+      <button type="button" class="b1" onclick="calcK()">Какой КЭФ рассчитать</button>
+      <button type="button" class="b2" onclick="clr()">Очистить</button>
+    </div>
+    <div class="br">
+      <button type="button" class="b3" onclick="calcW()">Вес (по КЭФ)</button>
+      <button type="button" class="b4" onclick="calcD()">Км (по КЭФ)</button>
+    </div>
+  </div>
+  <div class="g"><label>Результат:</label><div class="res" id="res"></div></div>
+  <div class="chk" id="chk"></div>
+
+  <div class="hist-wrap" id="histWrap" style="display:none">
+    <div class="hist-head">
+      <b id="histStat">Сегодня: 0 | 0 р.</b>
+      <button type="button" class="b5" onclick="clrHist()">Очистить всё</button>
+    </div>
+    <table>
+      <thead><tr><th>Время</th><th>Сумма</th><th>Выд</th><th>Км</th><th>Вес</th><th>КЭФ</th><th>×</th></tr></thead>
+      <tbody id="histBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+var KEY = 'courier_routes_v1';
+var START_KEY = 'courier_day_starts_v1';
+
+function getTodayStr() {
+  var now = new Date();
+  var dd = ('0' + now.getDate()).slice(-2);
+  var mm = ('0' + (now.getMonth() + 1)).slice(-2);
+  return dd + '.' + mm;
+}
+
+function getNowTimeStr() {
+  var now = new Date();
+  var hh = ('0' + now.getHours()).slice(-2);
+  var mi = ('0' + now.getMinutes()).slice(-2);
+  return hh + ':' + mi;
+}
+
+function g(id) {
+  var el = document.getElementById(id);
+  if (!el) return 0;
+  var s = el.value.trim().replace(/,/g, '.');
+  if (!s) return 0;
+  return s.split('+').reduce(function(a, b) {
+    var n = parseFloat(b);
+    return a + (isNaN(n) ? 0 : n);
+  }, 0);
+}
+
+function hasVal(id) {
+  var el = document.getElementById(id);
+  return el && el.value.trim() !== '';
+}
+
+function parseMins(t) {
+  if (!t || t.indexOf(':') < 0) return null;
+  var p = t.split(':');
+  var h = parseInt(p[0], 10);
+  var m = parseInt(p[1], 10);
+  if (isNaN(h) || isNaN(m)) return null;
+  return h * 60 + m;
+}
+
+function diffMins(t1, t2) {
+  var m1 = parseMins(t1);
+  var m2 = parseMins(t2);
+  if (m1 === null || m2 === null) return null;
+  var d = m2 - m1;
+  if (d < 0) d += 1440;
+  return d;
+}
+
+function fmtDur(m) {
+  if (m === null || isNaN(m)) return '—';
+  if (m < 60) return m + ' мин';
+  var h = Math.floor(m / 60);
+  var rm = m % 60;
+  return h + 'ч ' + (rm < 10 ? '0' : '') + rm + 'м';
+}
+
+function getStarts() {
+  try { return JSON.parse(localStorage.getItem(START_KEY)) || {}; }
+  catch (e) { return {}; }
+}
+
+function getList() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || []; }
+  catch (e) { return []; }
+}
+
+function saveDayStart() {
+  var today = getTodayStr();
+  var starts = getStarts();
+  starts[today] = {
+    km: hasVal('stKm') ? g('stKm') : null,
+    fuel: hasVal('stFuel') ? g('stFuel') : null,
+    time: getNowTimeStr()
+  };
+  try { localStorage.setItem(START_KEY, JSON.stringify(starts)); } catch (e) {}
+  prefillElmInputs();
+  renderHist();
+}
+
+function prefillElmInputs() {
+  var today = getTodayStr();
+  var list = getList();
+  var starts = getStarts();
+  var lastToday = null;
+  for (var i = 0; i < list.length; i++) {
+    if ((list[i].tm || '').split(' ')[0] === today) {
+      lastToday = list[i];
+      break;
+    }
+  }
+  if (lastToday) {
+    document.getElementById('tStart').value = lastToday.tEnd || lastToday.tStart || '';
+    document.getElementById('startKm').value = (lastToday.kmEnd !== null && lastToday.kmEnd !== undefined) ? lastToday.kmEnd : ((lastToday.kmStart !== null && lastToday.kmStart !== undefined) ? lastToday.kmStart : '');
+    document.getElementById('startFuel').value = (lastToday.fuelEnd !== null && lastToday.fuelEnd !== undefined) ? lastToday.fuelEnd : ((lastToday.fuelStart !== null && lastToday.fuelStart !== undefined) ? lastToday.fuelStart : '');
+  } else if (starts[today]) {
+    document.getElementById('tStart').value = starts[today].time || '';
+    document.getElementById('startKm').value = (starts[today].km !== null && starts[today].km !== undefined) ? starts[today].km : '';
+    document.getElementById('startFuel').value = (starts[today].fuel !== null && starts[today].fuel !== undefined) ? starts[today].fuel : '';
+  }
+  if (starts[today]) {
+    if (starts[today].km !== null) document.getElementById('stKm').value = starts[today].km;
+    if (starts[today].fuel !== null) document.getElementById('stFuel').value = starts[today].fuel;
+  }
+}
+
+function clr() {
+  ['pr', 'ds', 'wt', 'tEnd', 'endKm', 'endFuel'].forEach(function(i) {
+    document.getElementById(i).value = '';
+  });
+  document.getElementById('dc').value = '1';
+  document.getElementById('res').textContent = '';
+  document.getElementById('chk').style.display = 'none';
+  prefillElmInputs();
+}
+
+function saveRow(pr, dc, km, wt, kf) {
+  var list = getList();
+  var today = getTodayStr();
+  var nowTime = getNowTimeStr();
+
+  var tStart = document.getElementById('tStart').value.trim();
+  var kmStart = hasVal('startKm') ? g('startKm') : null;
+  var fuelStart = hasVal('startFuel') ? g('startFuel') : null;
+
+  var kmEnd = hasVal('endKm') ? g('endKm') : null;
+  var fuelEnd = hasVal('endFuel') ? g('endFuel') : null;
+  var tEnd = document.getElementById('tEnd').value.trim();
+  if (!tEnd && (kmEnd !== null || fuelEnd !== null)) {
+    tEnd = nowTime;
+  }
+
+  var kmDiff = (kmEnd !== null && kmStart !== null) ? +(kmEnd - kmStart).toFixed(2) : null;
+  var fuelDiff = (fuelEnd !== null && fuelStart !== null) ? +(fuelEnd - fuelStart).toFixed(2) : null;
+  var mins = diffMins(tStart, tEnd);
+
+  list.unshift({
+    tm: today + ' ' + nowTime,
+    pr: pr, dc: dc, km: km, wt: wt, kf: kf,
+    tStart: tStart, tEnd: tEnd, mins: mins,
+    kmStart: kmStart, kmEnd: kmEnd, kmDiff: kmDiff,
+    fuelStart: fuelStart, fuelEnd: fuelEnd, fuelDiff: fuelDiff
+  });
+
+  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+  renderHist();
+}
+
+function updateTelemetry() {
+  var list = getList();
+  var r = document.getElementById('res');
+  if (!list.length) {
+    r.textContent = 'Нет заказа';
+    return;
+  }
+  var item = list[0];
+  var nowTime = getNowTimeStr();
+
+  var tStart = document.getElementById('tStart').value.trim() || item.tStart || '';
+  var kmStart = hasVal('startKm') ? g('startKm') : (item.kmStart !== undefined ? item.kmStart : null);
+  var fuelStart = hasVal('startFuel') ? g('startFuel') : (item.fuelStart !== undefined ? item.fuelStart : null);
+
+  var kmEnd = hasVal('endKm') ? g('endKm') : null;
+  var fuelEnd = hasVal('endFuel') ? g('endFuel') : null;
+  var tEnd = document.getElementById('tEnd').value.trim() || nowTime;
+
+  item.tStart = tStart;
+  item.tEnd = tEnd;
+  item.mins = diffMins(tStart, tEnd);
+  item.kmStart = kmStart;
+  item.kmEnd = kmEnd;
+  item.kmDiff = (kmEnd !== null && kmStart !== null) ? +(kmEnd - kmStart).toFixed(2) : null;
+  item.fuelStart = fuelStart;
+  item.fuelEnd = fuelEnd;
+  item.fuelDiff = (fuelEnd !== null && fuelStart !== null) ? +(fuelEnd - fuelStart).toFixed(2) : null;
+
+  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+  r.textContent = 'Обновлено!';
+  prefillElmInputs();
+  renderHist();
+}
+
+function delRow(idx) {
+  var list = getList();
+  list.splice(idx, 1);
+  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+  renderHist();
+}
+
+function clrHist() {
+  if (!confirm('Удалить всю историю маршрутов?')) return;
+  try {
+    localStorage.removeItem(KEY);
+    localStorage.removeItem(START_KEY);
+  } catch (e) {}
+  renderHist();
+}
+
+function renderHist() {
+  var list = getList();
+  var starts = getStarts();
+  var wrap = document.getElementById('histWrap');
+  var body = document.getElementById('histBody');
+  var stat = document.getElementById('histStat');
+  if (!list.length && !Object.keys(starts).length) {
+    wrap.style.display = 'none';
+    return;
+  }
+
+  var today = getTodayStr();
+  var todayTot = 0, todayCnt = 0, todayKm = 0, todayFuel = 0;
+  var dayStats = {};
+
+  list.forEach(function(x) {
+    var d = (x.tm || '').split(' ')[0] || '—';
+    var val = Number(x.pr) || 0;
+    if (!dayStats[d]) dayStats[d] = { sum: 0, cnt: 0, km: 0, fuel: 0, mins: 0 };
+    dayStats[d].sum += val;
+    dayStats[d].cnt++;
+    if (x.kmDiff !== null && x.kmDiff !== undefined) dayStats[d].km += Number(x.kmDiff);
+    if (x.fuelDiff !== null && x.fuelDiff !== undefined) dayStats[d].fuel += Number(x.fuelDiff);
+    if (x.mins !== null && x.mins !== undefined) dayStats[d].mins += Number(x.mins);
+
+    if (d === today) {
+      todayTot += val;
+      todayCnt++;
+      if (x.kmDiff !== null && x.kmDiff !== undefined) todayKm += Number(x.kmDiff);
+      if (x.fuelDiff !== null && x.fuelDiff !== undefined) todayFuel += Number(x.fuelDiff);
+    }
+  });
+
+  var html = '';
+  var lastDay = '';
+
+  function closePrevDay(d) {
+    if (d && starts[d]) {
+      var sk = (starts[d].km !== null) ? starts[d].km + ' км' : '—';
+      var sf = (starts[d].fuel !== null) ? starts[d].fuel + ' л' : '—';
+      html += '<tr class="start-row"><td colspan="7">Старт дня (' + d + '): Дистанция = ' + sk + ' | Расход = ' + sf + '</td></tr>';
+    }
+  }
+
+  list.forEach(function(x, i) {
+    var parts = (x.tm || '').split(' ');
+    var d = parts[0] || '—';
+    var t = parts[1] || x.tm;
+    if (d !== lastDay) {
+      closePrevDay(lastDay);
+      var st = dayStats[d];
+      var label = (d === today) ? ('Сегодня (' + d + ')') : d;
+      var extra = '';
+      if (st.km > 0) extra += ' | Пробег: ' + st.km.toFixed(1) + ' км';
+      if (st.fuel > 0) extra += ' | Топливо: ' + st.fuel.toFixed(2) + ' л';
+      if (st.mins > 0) extra += ' | Время: ' + fmtDur(st.mins);
+      html += '<tr class="day-sep"><td colspan="7">' + label + ' — Итого: ' + st.sum.toFixed(0) + ' р.' + extra + '</td></tr>';
+      lastDay = d;
+    }
+    html += '<tr><td>' + t + '</td><td><b>' + x.pr + '</b></td><td>' + x.dc + '</td>';
+    html += '<td>' + x.km + '</td><td>' + x.wt + '</td><td>' + x.kf + '</td>';
+    html += '<td><button class="del" onclick="delRow(' + i + ')">×</button></td></tr>';
+
+    var hasElm = (x.tStart || x.tEnd || x.kmStart !== null || x.kmEnd !== null || x.fuelStart !== null || x.fuelEnd !== null);
+    if (hasElm) {
+      var tStr = (x.tStart || '—') + ' → ' + (x.tEnd || '—') + ' (<b>' + fmtDur(x.mins) + '</b>)';
+      var kStr = (x.kmStart !== null || x.kmEnd !== null) ? ((x.kmStart !== null ? x.kmStart : '?') + ' → ' + (x.kmEnd !== null ? x.kmEnd : '?') + ' км (<b>' + (x.kmDiff !== null ? x.kmDiff + ' км' : '—') + '</b>)') : '';
+      var fStr = (x.fuelStart !== null || x.fuelEnd !== null) ? ((x.fuelStart !== null ? x.fuelStart : '?') + ' → ' + (x.fuelEnd !== null ? x.fuelEnd : '?') + ' л (<b>' + (x.fuelDiff !== null ? x.fuelDiff + ' л' : '—') + '</b>)') : '';
+      html += '<tr class="sub-row"><td colspan="7"><div class="sub-grid"><span>⏱ ' + tStr + '</span>';
+      if (kStr) html += '<span>🚗 ' + kStr + '</span>';
+      if (fStr) html += '<span>⛽ ' + fStr + '</span>';
+      html += '</div></td></tr>';
+    }
+  });
+  closePrevDay(lastDay);
+
+  if (starts[today] && !dayStats[today]) {
+    var sk = (starts[today].km !== null) ? starts[today].km + ' км' : '—';
+    var sf = (starts[today].fuel !== null) ? starts[today].fuel + ' л' : '—';
+    var topStart = '<tr class="day-sep"><td colspan="7">Сегодня (' + today + ') — Итого: 0 р.</td></tr>';
+    topStart += '<tr class="start-row"><td colspan="7">Старт дня (' + today + '): Дистанция = ' + sk + ' | Расход = ' + sf + '</td></tr>';
+    html = topStart + html;
+  }
+
+  var topExtra = '';
+  if (todayKm > 0) topExtra += ' | ' + todayKm.toFixed(1) + ' км';
+  if (todayFuel > 0) topExtra += ' | ' + todayFuel.toFixed(2) + ' л';
+  stat.textContent = 'Сегодня (' + today + '): ' + todayCnt + ' шт. | ' + todayTot.toFixed(0) + ' р.' + topExtra;
+  body.innerHTML = html;
+  wrap.style.display = 'block';
+}
+
+function calcK() {
+  var p = g('p'), d = g('d'), rk = g('rk'), rg = g('rg'), rt = g('rt');
+  var pr = g('pr'), dc = Math.max(1, g('dc')), ds = g('ds'), wt = g('wt');
+  var td = d * dc, ck = ds * rk, cg = wt * rg, base = p + td + ck + cg;
+  var r = document.getElementById('res'), c = document.getElementById('chk');
+  if (base <= 0 || pr <= 0) {
+    r.textContent = 'Введите сумму';
+    c.style.display = 'none';
+    return;
+  }
+  var sw = pr - rt;
+  var ek = sw / base;
+  var rkf = (Math.round(ek * 10) / 10).toFixed(1);
+  var ikm = ((sw / (Math.round(ek * 10) / 10)) - p - td - cg) / rk;
+  r.textContent = 'КЭФ: ' + rkf + ' (' + ek.toFixed(2) + ')';
+
+  var out = '<b>Проверка КЭФ (выдач: ' + dc + '):</b><br>';
+  out += '1. Без рейтинга: ' + pr + ' − ' + rt + ' = <b>' + sw.toFixed(2) + ' р.</b><br>';
+  out += '2. База: ' + p + ' + ' + td + ' + ' + ck.toFixed(2) + ' + ' + cg.toFixed(2) + ' = <b>' + base.toFixed(2) + ' р.</b><br>';
+  out += '3. Кэф: ' + sw.toFixed(2) + ' / ' + base.toFixed(2) + ' = <b>' + ek.toFixed(2) + '</b> (округл. <b>' + rkf + '</b>)<br>';
+  out += '4. Итог по кэфу ' + rkf + ': <b>' + ((base * parseFloat(rkf)) + rt).toFixed(2) + ' р.</b><br>';
+  out += '5. Км в навигаторе: <b>' + ikm.toFixed(2) + ' км</b>';
+  c.innerHTML = out;
+  c.style.display = 'block';
+  saveRow(pr, dc, ds.toFixed(2), wt.toFixed(1), rkf);
+}
+
+function calcW() {
+  var p = g('p'), d = g('d'), rk = g('rk'), rg = g('rg'), rt = g('rt');
+  var pr = g('pr'), dc = Math.max(1, g('dc')), ds = g('ds'), kc = g('kc');
+  var r = document.getElementById('res'), c = document.getElementById('chk');
+  if (kc <= 0 || rg <= 0 || pr <= 0) {
+    r.textContent = 'Введите данные';
+    c.style.display = 'none';
+    return;
+  }
+  var sw = pr - rt;
+  var ib = sw / kc;
+  var td = d * dc;
+  var ck = ds * rk;
+  var rem = ib - p - td - ck;
+  var w = rem / rg;
+  r.textContent = w.toFixed(1) + ' кг';
+
+  var out = '<b>Проверка веса (КЭФ ' + kc + ', выдач: ' + dc + '):</b><br>';
+  out += '1. Без рейтинга: ' + pr + ' − ' + rt + ' = <b>' + sw.toFixed(2) + ' р.</b><br>';
+  out += '2. База: ' + sw.toFixed(2) + ' / ' + kc + ' = <b>' + ib.toFixed(2) + ' р.</b><br>';
+  out += '3. Остаток на вес: <b>' + rem.toFixed(2) + ' р.</b><br>';
+  out += '4. Вес: ' + rem.toFixed(2) + ' / ' + rg + ' = <b>' + w.toFixed(2) + ' кг</b> (округл. <b>' + w.toFixed(1) + ' кг</b>)';
+  c.innerHTML = out;
+  c.style.display = 'block';
+  saveRow(pr, dc, ds.toFixed(2), w.toFixed(1), kc);
+}
+
+function calcD() {
+  var p = g('p'), d = g('d'), rk = g('rk'), rg = g('rg'), rt = g('rt');
+  var pr = g('pr'), dc = Math.max(1, g('dc')), wt = g('wt'), kc = g('kc');
+  var r = document.getElementById('res'), c = document.getElementById('chk');
+  if (kc <= 0 || rk <= 0 || pr <= 0) {
+    r.textContent = 'Введите данные';
+    c.style.display = 'none';
+    return;
+  }
+  var sw = pr - rt;
+  var ib = sw / kc;
+  var td = d * dc;
+  var cg = wt * rg;
+  var rem = ib - p - td - cg;
+  var km = rem / rk;
+  r.textContent = km.toFixed(2) + ' км';
+
+  var out = '<b>Проверка км (КЭФ ' + kc + ', выдач: ' + dc + '):</b><br>';
+  out += '1. Без рейтинга: ' + pr + ' − ' + rt + ' = <b>' + sw.toFixed(2) + ' р.</b><br>';
+  out += '2. База: ' + sw.toFixed(2) + ' / ' + kc + ' = <b>' + ib.toFixed(2) + ' р.</b><br>';
+  out += '3. Остаток на км: <b>' + rem.toFixed(2) + ' р.</b><br>';
+  out += '4. Путь: ' + rem.toFixed(2) + ' / ' + rk + ' = <b>' + km.toFixed(2) + ' км</b> (' + Math.round(km * 1000) + ' м)';
+  c.innerHTML = out;
+  c.style.display = 'block';
+  saveRow(pr, dc, km.toFixed(2), wt.toFixed(1), kc);
+}
+
+prefillElmInputs();
+renderHist();
+</script>
+</body>
+</html>
